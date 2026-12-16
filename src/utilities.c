@@ -22,7 +22,98 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <math.h>
+#include <stdbool.h>
 #include "utilities.h"
+
+/*
+ *	The no-OS build has no command line, so it needs no argument parsers.
+ */
+#ifndef NO_OS_AVAILABLE
+/**
+ *	@brief	Check that only whitespace is left in a parsed argument.
+ *
+ *	@param	rest	: The text after the parsed number.
+ *	@return		: `true` if `rest` is empty or whitespace, else `false`.
+ */
+static bool
+isOnlyWhitespace(const char *  rest)
+{
+	while (isspace((unsigned char) *rest))
+	{
+		rest++;
+	}
+
+	return (*rest == '\0');
+}
+
+/**
+ *	@brief	Parse a whole command-line argument as a finite double.
+ *
+ *		`parseDoubleChecked()` from the common routines reads the number at
+ *		the start of its argument, ignores the rest, and accepts "nan" and
+ *		"inf". A command-line value must be one finite number, so here
+ *		"0.05oops", "nan" and "inf" are errors. Surrounding whitespace is
+ *		allowed.
+ *
+ *	@param	argument	: The argument.
+ *	@param	value		: Receives the value. Left unchanged on error.
+ *	@return			: `kCommonConstantReturnTypeSuccess` if successful, else `kCommonConstantReturnTypeError`.
+ */
+static CommonConstantReturnType
+parseCommandLineDouble(const char *  argument, double *  value)
+{
+	char *  end     = NULL;
+	double  parsed  = strtod(argument, &end);
+
+	/*
+	 *	`isfinite()` also rejects overflow, where `strtod()` returns HUGE_VAL.
+	 *	Underflow gives the closest representable value, which is accepted.
+	 */
+	if ((end == argument) || !isfinite(parsed) || !isOnlyWhitespace(end))
+	{
+		return kCommonConstantReturnTypeError;
+	}
+
+	*value = parsed;
+
+	return kCommonConstantReturnTypeSuccess;
+}
+
+/**
+ *	@brief	Parse a whole command-line argument as an `int`.
+ *
+ *		`parseIntChecked()` from the common routines reads the integer at
+ *		the start of its argument and ignores the rest. A command-line
+ *		value must be one integer, so here "2.5" and "10oops" are errors.
+ *		Surrounding whitespace is allowed.
+ *
+ *	@param	argument	: The argument.
+ *	@param	value		: Receives the value. Left unchanged on error.
+ *	@return			: `kCommonConstantReturnTypeSuccess` if successful, else `kCommonConstantReturnTypeError`.
+ */
+static CommonConstantReturnType
+parseCommandLineInt(const char *  argument, int *  value)
+{
+	char *  end     = NULL;
+	long    parsed  = 0;
+
+	errno   = 0;
+	parsed  = strtol(argument, &end, 10);
+
+	if ((end == argument) || (errno == ERANGE) || (parsed < INT_MIN) || (parsed > INT_MAX) || !isOnlyWhitespace(end))
+	{
+		return kCommonConstantReturnTypeError;
+	}
+
+	*value = (int) parsed;
+
+	return kCommonConstantReturnTypeSuccess;
+}
+#endif /* NO_OS_AVAILABLE */
 
 void
 printUsage(void)
@@ -260,7 +351,7 @@ getCommandLineArguments(
 	{
 		int frequencyIndex;
 
-		if (parseIntChecked(frequencyIndexArg, &frequencyIndex) != kCommonConstantReturnTypeSuccess)
+		if (parseCommandLineInt(frequencyIndexArg, &frequencyIndex) != kCommonConstantReturnTypeSuccess)
 		{
 			fprintf(stderr, "Error: The frequency index (--frequency) must be an integer.\n");
 			printUsage();
@@ -282,7 +373,7 @@ getCommandLineArguments(
 	{
 		double maturityTime;
 
-		if (parseDoubleChecked(maturityTimeArg, &maturityTime) != kCommonConstantReturnTypeSuccess)
+		if (parseCommandLineDouble(maturityTimeArg, &maturityTime) != kCommonConstantReturnTypeSuccess)
 		{
 			fprintf(stderr, "Error: The maturity time (--maturity-time) must be a real number.\n");
 			printUsage();
@@ -304,7 +395,7 @@ getCommandLineArguments(
 	{
 		double initialPortfolioValue;
 
-		if (parseDoubleChecked(initialPortfolioValueArg, &initialPortfolioValue) != kCommonConstantReturnTypeSuccess)
+		if (parseCommandLineDouble(initialPortfolioValueArg, &initialPortfolioValue) != kCommonConstantReturnTypeSuccess)
 		{
 			fprintf(stderr, "Error: The initial portfolio value (--initial-value) must be a real number.\n");
 			printUsage();
@@ -318,7 +409,7 @@ getCommandLineArguments(
 	{
 		double correlation;
 
-		if (parseDoubleChecked(correlationArg, &correlation) != kCommonConstantReturnTypeSuccess)
+		if (parseCommandLineDouble(correlationArg, &correlation) != kCommonConstantReturnTypeSuccess)
 		{
 			fprintf(stderr, "Error: The correlation (--rho) must be a real number.\n");
 			printUsage();
@@ -340,7 +431,7 @@ getCommandLineArguments(
 	{
 		double strikePrice;
 
-		if (parseDoubleChecked(strikePriceArg, &strikePrice) != kCommonConstantReturnTypeSuccess)
+		if (parseCommandLineDouble(strikePriceArg, &strikePrice) != kCommonConstantReturnTypeSuccess)
 		{
 			fprintf(stderr, "Error: The strike price (--strike) must be a real number.\n");
 			printUsage();
@@ -354,7 +445,7 @@ getCommandLineArguments(
 	{
 		double quantileProbability;
 
-		if (parseDoubleChecked(quantileProbabilityArg, &quantileProbability) != kCommonConstantReturnTypeSuccess)
+		if (parseCommandLineDouble(quantileProbabilityArg, &quantileProbability) != kCommonConstantReturnTypeSuccess)
 		{
 			fprintf(stderr, "Error: The quantile probability (--quantile) must be a real number.\n");
 			printUsage();
